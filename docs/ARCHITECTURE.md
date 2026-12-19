@@ -1,0 +1,2 @@
+# Diseño previsto
+React envía imágenes a FastAPI. La API registra cada trabajo en PostgreSQL mediante SQLAlchemy y lo encola en RabbitMQ. Celery ejecuta Pillow y actualiza el estado. API y workers comparten un volumen de archivos.
