@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+/QueueFoundry.zip
+
+# Notas y configuración de trabajo locales
+/AGENTS.md
+/.vscode/
+/docs/MAÑANA.md
+/docs/PROGRESS.md
+/docs/ROADMAP.md
+/docs/REQUIREMENTS.md
+/docs/learning/
+/docs/decisions/

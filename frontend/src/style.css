@@ -1,0 +1,115 @@
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  color: #20232e;
+  background: #f6f7fa;
+  font: 15px/1.5 system-ui, sans-serif;
+  --accent: #5138ce;
+  --border: #dce0e9;
+}
+header, section, form { background: white; border: 1px solid var(--border) }
+header { border-width: 0 0 1px }
+.barra, main { width: min(1110px, 92%); margin: auto }
+.barra, strong, h2, button, .elegir, .check, a, article {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.barra { height: 72px; justify-content: space-between }
+strong { font-size: 21px; letter-spacing: -.8px }
+strong svg { color: var(--accent); width: 30px; height: 30px }
+small, p { color: #626a7e }
+main { padding: 48px 0 }
+h1 { margin: 0; font-size: clamp(29px, 4vw, 40px); letter-spacing: -.045em }
+p { margin: 4px 0 30px; font-size: 16px }
+.paneles { display: grid; grid-template-columns: 1.65fr 1fr; gap: 24px; align-items: start }
+section, form {
+  min-width: 0;
+  padding: 26px;
+  border-radius: 18px;
+  box-shadow: 0 3px 10px #232b4610;
+}
+h2 { font-size: 18px; letter-spacing: -.4px; margin: 0 }
+h2 svg { color: var(--accent); width: 21px }
+.contador { background: #efedff; color: var(--accent); font-size: 13px; padding: 1px 9px; border-radius: 15px }
+.zona {
+  position: relative;
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 32px 12px;
+  min-height: 308px;
+  border-radius: 13px;
+  background: #f9f9ff;
+  border: 2px dashed #c1b9ed;
+  gap: 6px;
+}
+.zona:hover, .activa, .zona:focus-within { border-color: var(--accent); background: #f1efff }
+.zona input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer }
+.zona b { font-size: 18px }
+.icono { padding: 15px; background: #edeaff; color: var(--accent); border-radius: 16px; margin-bottom: 12px }
+.icono svg { display: block; width: 36px; height: 36px }
+button, .elegir, a {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 14px;
+  cursor: pointer;
+  justify-content: center;
+  text-decoration: none;
+}
+.elegir { margin-top: 18px }
+button svg, .elegir svg, a svg { width: 17px; height: 17px }
+form { display: grid; gap: 24px }
+fieldset, legend { margin: 0; padding: 0; border: none; min-width: 0 }
+legend, form label { font-size: 14px; font-weight: 600 }
+.formatos, .dimensiones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
+.formatos { margin-top: 9px }
+.formatos button { padding: 10px 2px; font-size: 13px; color: #505568 }
+.formatos [aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #f1efff }
+.dimensiones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+input { accent-color: var(--accent) }
+input[type=number], input[type=range] { width: 100%; margin: 8px 0 0 }
+input[type=number] { border: 1px solid var(--border); border-radius: 8px; padding: 12px; font: inherit }
+input[type=checkbox] { margin: 0; width: 17px; height: 17px }
+output { float: right; color: var(--accent) }
+.enviar { background: var(--accent); color: white; padding: 14px; border: 0 }
+button:hover:enabled, a:hover { filter: brightness(.92) }
+button:disabled { opacity: .58; cursor: default }
+article { flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border) }
+article div { flex: 1; min-width: 0; overflow-wrap: anywhere }
+article small { display: block }
+article img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px }
+article button { padding: 5px; border: 0; color: #626a7e }
+article .resultado {
+  display: flex;
+  align-items: center;
+  flex: 0 0 100%;
+  gap: 10px;
+  padding: 10px;
+  background: #f1efff;
+  border-radius: 12px;
+}
+.resultado small { color: var(--accent) }
+@media (max-width: 480px) {
+  .resultado { flex-wrap: wrap }
+  .resultado a { width: 100% }
+}
+.error { color: #b1233b }
+.giro { animation: girar 1s linear infinite }
+@keyframes girar { to { transform: rotate(360deg) } }
+@media (max-width: 850px) {
+  .paneles { grid-template-columns: 1fr }
+  main { padding: 24px 0 }
+  section, form { padding: 18px }
+  .zona { min-height: 220px }
+  .barra small { display: none }
+  article > div { min-width: 50% }
+}
