@@ -57,6 +57,11 @@ class TestDimensiones(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         validar_parametros({campo: valor}, "JPEG")
 
+    def test_calcula_el_alto_tras_girar(self):
+        original = Image.new("RGB", (80, 60))
+        opciones = {"rotation": 90, "width": 40, "keep_aspect_ratio": False}
+        self.assertEqual(dimensiones(original, opciones, antes_de_girar=True), (40, 80))
+
     def test_limite_de_25_megapixeles(self):
         # Solo calculamos las dimensiones, sin reservar memoria para la imagen grande.
         original = Image.new("RGB", (1, 1))

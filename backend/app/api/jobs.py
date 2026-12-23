@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from typing import Annotated
 from uuid import UUID, uuid4
+from zipfile import BadZipFile, ZipFile
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
@@ -13,11 +14,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.connection import engine
-from app.models.job import Estado, Formato, Job
-from app.services.images import MAX_BYTES, ROOT, dimensiones, validar_imagen, validar_parametros
+from app.models.job import FORMATOS_IMAGEN, Estado, Formato, Job
+from app.services.files import MAX_BYTES, ROOT
+from app.services.images import dimensiones, validar_imagen, validar_parametros
 from app.workers.celery_app import procesar_trabajo
 
-router = APIRouter(prefix="/jobs", tags=["Trabajos"])
+router = APIRouter(prefix="/jobs", tags=["Jobs"])
 
 
 class Solicitud(BaseModel):
@@ -27,7 +29,9 @@ class Solicitud(BaseModel):
     output_format: Formato | None = None
     width: int | None = None
     height: int | None = None
-    keep_aspect_ratio: bool = True
+    keep_aspect_ratio: bool | None = None
+    rotation: int | None = None
+    flip: str | None = None
     quality: int | None = None
     compress_level: int | None = None
 
@@ -44,21 +48,50 @@ async def solicitud_unica(
 
 def preparar_trabajo(datos: Solicitud, contenido: bytes) -> Job:
     params = datos.model_dump(exclude={"file", "output_format"}, exclude_none=True)
+    job_id = uuid4()
+    if contenido.startswith(b"%PDF-"):
+        entrada, salida = Formato.PDF, Formato.DOCX
+    elif contenido.startswith(b"PK"):
+        try:
+            with ZipFile(BytesIO(contenido)) as doc:
+                if not {"[Content_Types].xml", "word/document.xml"}.issubset(doc.namelist()):
+                    raise HTTPException(422, "Se requiere un documento DOCX")
+                if sum(f.file_size for f in doc.infolist()) > 100_000_000:
+                    raise HTTPException(422, "El DOCX supera los 100 MB descomprimido")
+        except BadZipFile as exc:
+            raise HTTPException(422, "DOCX dañado") from exc
+        entrada, salida = Formato.DOCX, Formato.PDF
+    else:
+        return preparar_imagen(datos, contenido, params, job_id)
+
+    if params or datos.output_format not in (None, salida):
+        raise HTTPException(422, f"Los {entrada} solo admiten salida {salida} sin ajustes de imagen")
+    return Job(
+        id=job_id,
+        input_path=f"uploads/{job_id}.{entrada.lower()}",
+        input_format=entrada,
+        output_format=salida,
+        parameters={},
+    )
+
+
+def preparar_imagen(datos: Solicitud, contenido: bytes, params: dict, job_id: UUID) -> Job:
+    if datos.output_format and datos.output_format not in FORMATOS_IMAGEN:
+        raise HTTPException(422, "Una imagen requiere un formato de imagen")
     try:
         # El formato real lo determina Pillow, independientemente del nombre del archivo.
-        with Image.open(BytesIO(contenido), formats=list(Formato)) as imagen:
+        with Image.open(BytesIO(contenido), formats=FORMATOS_IMAGEN) as imagen:
             validar_imagen(imagen)
             entrada = imagen.format
             salida = datos.output_format or entrada
             validar_parametros(params, salida)
             ImageOps.exif_transpose(imagen, in_place=True)
-            dimensiones(imagen, params)
+            dimensiones(imagen, params, antes_de_girar=True)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
         raise HTTPException(422, "Imagen corrupta o formato no admitido") from exc
 
-    job_id = uuid4()
     return Job(
         id=job_id,
         input_path=f"uploads/{job_id}.{entrada.lower()}",
@@ -68,11 +101,11 @@ def preparar_trabajo(datos: Solicitud, contenido: bytes) -> Job:
     )
 
 
-@router.post("", status_code=202)
+@router.post("", status_code=202, summary="Create a job")
 def crear_trabajo(response: Response, datos: Annotated[Solicitud, Depends(solicitud_unica)]):
     contenido = datos.file.file.read(MAX_BYTES + 1)
     if len(contenido) > MAX_BYTES:
-        raise HTTPException(413, "La imagen supera los 10 MB")
+        raise HTTPException(413, "El archivo supera los 10 MB")
 
     job = preparar_trabajo(datos, contenido)
     ruta = ROOT / job.input_path
@@ -102,7 +135,7 @@ def crear_trabajo(response: Response, datos: Annotated[Solicitud, Depends(solici
     return {"job_id": job.id, "status": Estado.PENDING}
 
 
-@router.get("/{job_id}")
+@router.get("/{job_id}", summary="Check job status or download the result")
 def consultar_trabajo(job_id: UUID, response: Response):
     with Session(engine) as session:
         job = session.get(Job, job_id)
@@ -121,4 +154,9 @@ def consultar_trabajo(job_id: UUID, response: Response):
         raise HTTPException(410, "El resultado ha caducado")
     if not ruta.is_relative_to(ROOT / "results") or not ruta.is_file():
         raise HTTPException(404, "Resultado no disponible")
-    return FileResponse(ruta, filename=ruta.name, media_type=f"image/{job.output_format.lower()}")
+    media_type = f"image/{job.output_format.lower()}"
+    if job.output_format == Formato.PDF:
+        media_type = "application/pdf"
+    elif job.output_format == Formato.DOCX:
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return FileResponse(ruta, filename=ruta.name, media_type=media_type)

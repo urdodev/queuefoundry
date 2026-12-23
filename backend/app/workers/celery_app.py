@@ -7,6 +7,7 @@ from celery.utils.log import get_task_logger
 
 from app.db.jobs import actualizar, reclamar
 from app.models.job import MAX_RETRIES, Estado
+from app.services.documents import convertir_docx_a_pdf, convertir_pdf_a_docx
 from app.services.images import procesar_imagen
 
 app = Celery("queuefoundry", broker=os.environ["CELERY_BROKER_URL"])
@@ -23,7 +24,12 @@ def procesar_trabajo(self, job_id: str) -> str:
 
     logger.info("job_id=%s status=%s", job.id, job.status)
     try:
-        ruta = procesar_imagen(job)
+        if job.input_format == "PDF":
+            ruta = convertir_pdf_a_docx(job)
+        elif job.input_format == "DOCX":
+            ruta = convertir_docx_a_pdf(job)
+        else:
+            ruta = procesar_imagen(job)
     except Exception as exc:
         temporal = isinstance(exc, OSError) and exc.errno in ERRORES_TEMPORALES
         if temporal and job.retry_count < MAX_RETRIES:
@@ -31,7 +37,7 @@ def procesar_trabajo(self, job_id: str) -> str:
             raise self.retry(exc=exc, countdown=2 ** job.retry_count)
 
         mensaje = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
-        actualizar(job, Estado.FAILED, error_message=mensaje or "Error de imagen")
+        actualizar(job, Estado.FAILED, error_message=mensaje or "Error de conversión")
         raise
 
     actualizar(job, Estado.SUCCESS, output_path=ruta)

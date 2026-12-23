@@ -14,7 +14,7 @@ async function leerJSON(response) {
 }
 
 export async function procesar(file, opciones, actualizar) {
-  // Cada imagen tiene su propio UUID, aunque se hayan seleccionado varias juntas.
+  // Cada archivo tiene su propio UUID, aunque se hayan seleccionado varias juntas.
   const body = new FormData()
   body.set("file", file)
   for (const [campo, valor] of opciones) {
@@ -32,14 +32,18 @@ export async function procesar(file, opciones, actualizar) {
   while (true) {
     await new Promise(resolve => setTimeout(resolve, 2000))
     const result = await fetch("/jobs/" + job_id, { cache: "no-store", signal })
-    if (result.ok && result.headers.get("content-type")?.startsWith("image/")) {
-      const imagen = await result.blob()
-      const extension = imagen.type.split("/")[1]
+    const tipo = result.headers.get("content-type") || ""
+    const docx = tipo.startsWith("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    const pdf = tipo.startsWith("application/pdf")
+    if (result.ok && (tipo.startsWith("image/") || docx || pdf)) {
+      const archivo = await result.blob()
+      const extension = docx ? "docx" : archivo.type.split("/")[1]
       return {
         estado: "Lista",
-        url: URL.createObjectURL(imagen),
+        miniatura: !pdf && !docx && extension !== "tiff",
+        url: URL.createObjectURL(archivo),
         nombre: file.name.replace(/\.[^.]+$/, "") + "." + extension,
-        bytes: imagen.size,
+        bytes: archivo.size,
       }
     }
 

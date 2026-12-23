@@ -21,6 +21,15 @@ class Formato(StrEnum):
     JPEG = "JPEG"
     PNG = "PNG"
     WEBP = "WEBP"
+    AVIF = "AVIF"
+    BMP = "BMP"
+    TIFF = "TIFF"
+    GIF = "GIF"
+    PDF = "PDF"
+    DOCX = "DOCX"
+
+
+FORMATOS_IMAGEN = tuple(f for f in Formato if f not in (Formato.PDF, Formato.DOCX))
 
 
 class Base(DeclarativeBase):
@@ -47,6 +56,8 @@ class Job(Base):
         CheckConstraint("btrim(input_path) <> ''", name="jobs_input_path"),
         CheckConstraint(input_format.in_(list(Formato)), name="jobs_input_format"),
         CheckConstraint(output_format.in_(list(Formato)), name="jobs_output_format"),
+        CheckConstraint("(input_format = 'DOCX') = (output_format = 'PDF')", name="jobs_pdf"),
+        CheckConstraint("(input_format = 'PDF') = (output_format = 'DOCX')", name="jobs_docx"),
         CheckConstraint("jsonb_typeof(parameters) = 'object'", name="jobs_parameters"),
         CheckConstraint(
             "(status = 'SUCCESS') = (output_path IS NOT NULL) AND btrim(output_path) <> ''",

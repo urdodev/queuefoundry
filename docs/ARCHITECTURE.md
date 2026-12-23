@@ -1,48 +1,48 @@
-# Arquitectura de QueueFoundry
+# QueueFoundry architecture
 
-QueueFoundry procesa imágenes de forma asíncrona en un entorno local. Acepta una imagen estática JPEG, PNG o WebP por petición, hasta 10 MB y 25 megapíxeles. La interfaz permite seleccionar varias imágenes y crea un trabajo independiente para cada una.
+QueueFoundry accepts one file per request, up to 10 MB. Each still image (up to 25 MP) or document (PDF or DOCX) gets its own job. LibreOffice Writer exports DOCX files to PDF using a temporary profile for each job. For PDF to DOCX conversion, the worker checks the 50-page limit, password protection and the presence of extractable text. It does not perform OCR.
 
-## Servicios
+## Services
 
-| Servicio | Responsabilidad |
+| Service | Responsibility |
 | --- | --- |
-| `frontend` | React y Vite. Permite subir archivos, configurar el resultado, ver su estado y descargarlo. Consulta cada trabajo activo cada dos segundos. |
-| `api` | FastAPI y Uvicorn. Valida la imagen y los parámetros, guarda el original, registra el trabajo y publica su UUID. Atiende las consultas y las descargas. |
-| `rabbitmq` | Transporta los mensajes con los UUID. |
-| `worker` | Celery procesa las tareas con Pillow y actualiza el estado en PostgreSQL. |
-| `postgres` | Guarda los metadatos de cada trabajo mediante la tabla `public.jobs`. |
+| `frontend` | React and Vite handle file selection, output settings, job status and downloads. The client polls each active job every two seconds. |
+| `api` | FastAPI and Uvicorn handle uploads, status requests and downloads. The API identifies the file type, validates options, saves the original, records the job and publishes its UUID. |
+| `rabbitmq` | Delivers messages containing job UUIDs. |
+| `worker` | Celery runs Pillow, LibreOffice Writer or pdf2docx and updates the job status in PostgreSQL. |
+| `postgres` | Stores job metadata in `public.jobs`. |
 
-El navegador accede al frontend en `127.0.0.1:5173`. Vite reenvía `/jobs` y `/health` a `api:8000` por la red de Compose. La API también se puede consultar desde el equipo en `127.0.0.1:8000`. La API y el worker usan la misma imagen, construida desde `backend/Dockerfile`, con comandos de inicio distintos.
+The browser connects to the frontend at `127.0.0.1:5173`. Vite forwards `/jobs` and `/health` to `api:8000` over the Compose network. The host can also reach the API at `127.0.0.1:8000`. The API and worker use the same image built from `backend/Dockerfile`, with different startup commands.
 
-## Flujo de un trabajo
+## Job lifecycle
 
 ```mermaid
 flowchart LR
-    Navegador -->|HTTP| React[React y proxy Vite]
+    Browser -->|HTTP| React[React and Vite proxy]
     React -->|HTTP| API[FastAPI]
-    API -->|Registra el trabajo| DB[PostgreSQL]
-    API -->|Publica el UUID| Broker[RabbitMQ]
-    Broker -->|Entrega el UUID| Worker[Celery y Pillow]
-    Worker -->|Consulta y actualiza| DB
-    API -->|Escribe originales y lee resultados| Archivos[Volumen images]
-    Worker -->|Lee originales y escribe resultados| Archivos
+    API -->|Records job| DB[PostgreSQL]
+    API -->|Publishes UUID| Broker[RabbitMQ]
+    Broker -->|Delivers UUID| Worker[Celery]
+    Worker -->|Reads and updates job| DB
+    API -->|Writes originals and reads results| Files[images volume]
+    Worker -->|Reads originals and writes results| Files
 ```
 
-1. La API guarda el original y confirma el registro en PostgreSQL antes de publicar el UUID. El cliente recibe HTTP 202 y la ruta de consulta en `Location`.
-2. El worker reclama el trabajo mediante una actualización atómica por UUID, estado y número de intento. Así, dos mensajes del mismo intento solo generan un procesamiento.
-3. Pillow aplica los ajustes pedidos. Celery guarda el resultado antes de registrar `SUCCESS`. Un fallo definitivo pasa a `FAILED`. Los fallos temporales previstos pueden provocar hasta tres reintentos.
-4. El cliente consulta el mismo endpoint hasta recibir la imagen o un error. React muestra el original y el resultado por separado.
+1. The API stores the original and commits the job to PostgreSQL before publishing the UUID. The client receives HTTP 202 and the status URL in the `Location` header.
+2. The worker claims the job with an atomic update matching the UUID, status and attempt number. This prevents duplicate messages from processing the same attempt twice.
+3. The worker selects a converter based on the input format and saves the result before recording `SUCCESS`. A permanent failure sets the status to `FAILED`. Certain temporary failures trigger up to three retries.
+4. The client polls the same endpoint until it receives a file or an error. React displays the original and result separately.
 
-## Contrato HTTP
+## HTTP contract
 
-| Petición | Respuesta |
+| Request | Response |
 | --- | --- |
-| `GET /health` | HTTP 200 para comprobar que la API responde. |
-| `POST /jobs` | Formulario multipart con `file` obligatorio y opciones de formato, tamaño y compresión. Devuelve HTTP 202, UUID y `Location`. |
-| `GET /jobs/{job_id}` | HTTP 202 y JSON si sigue activo, HTTP 200 con la imagen al completarse o con el error si falla, HTTP 404 si no existe o el resultado falta y HTTP 410 tras caducar. |
+| `GET /health` | HTTP 200 confirms that the API responds. |
+| `POST /jobs` | Send multipart form data with a required `file` and optional image settings for format, rotation, flipping, size and compression. Documents convert automatically between PDF and DOCX and accept no image settings. Returns HTTP 202, the UUID and a `Location` header. |
+| `GET /jobs/{job_id}` | HTTP 202 with JSON while active, HTTP 200 with the completed file or a JSON error on failure, HTTP 404 for a missing job or result, and HTTP 410 after expiration. |
 
-## Datos y límites actuales
+## Storage and current limits
 
-- `postgres_data` conserva la base de datos. `jobs` registra el UUID, los estados `PENDING`, `PROCESSING`, `RETRYING`, `SUCCESS` y `FAILED`, las rutas relativas, los formatos, los parámetros JSONB, las fechas, el error y los reintentos.
-- `images` se monta en `/data` en la API y el worker. Los originales se guardan en `uploads/` y las salidas en `results/`. Las credenciales locales se configuran en `.env`.
-- La API deja de servir el resultado a las 24 horas. La limpieza física de archivos y metadatos, la recuperación automática de trabajos interrumpidos y la inicialización de la tabla al arrancar siguen pendientes. En una base nueva hay que crear el esquema antes del primer trabajo.
+- The `postgres_data` volume persists the database. The `jobs` table tracks the UUID, status (`PENDING`, `PROCESSING`, `RETRYING`, `SUCCESS` or `FAILED`), relative paths, formats, JSONB parameters, timestamps, error message and retry count.
+- Both the API and worker mount the `images` volume at `/data`. Originals go in `uploads/` and results in `results/`. Local credentials come from `.env`.
+- Downloads expire after 24 hours. Physical cleanup of files and metadata, recovery of interrupted jobs and automatic table creation at startup are pending. Create the schema before submitting the first job to a new database.

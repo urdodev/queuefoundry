@@ -1,6 +1,8 @@
-"""Funciones y configuración compartidas por la API y el worker."""
+"""Image functions and settings shared by the API and worker."""
 
-from .config import COMPRESION, MAX_BYTES, MAX_PIXELS, ROOT
+from app.services.files import MAX_BYTES, ROOT
+
+from .config import COMPRESION, MAX_PIXELS
 from .conversion import convertir_formato
 from .processor import procesar_imagen
 from .resize import dimensiones, redimensionar

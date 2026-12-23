@@ -15,9 +15,45 @@ header { border-width: 0 0 1px }
   align-items: center;
   gap: 10px;
 }
-.barra { height: 72px; justify-content: space-between }
+.barra { min-height: 72px; justify-content: space-between }
+.preferencias { padding: 10px; color: #555b70 }
+.preferencias svg { width: 20px; height: 20px }
+.preferencias:hover, .preferencias:has(+ :popover-open) {
+  color: var(--accent);
+  background: #f1efff;
+}
+#preferencias {
+  inset: 62px max(4%, (100% - 1110px) / 2) auto auto;
+  margin: 0;
+  width: 205px;
+  padding: 16px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 26px #232b461a;
+}
+nav { display: flex; gap: 20px; align-self: stretch }
+nav button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 3px 6px 0;
+  color: #555b70;
+}
+nav button[aria-pressed=true] { color: var(--accent); border-color: currentColor }
+nav button:hover { color: var(--accent) }
+.ir-convertir { display: inline; border: 0; padding: 0; text-decoration: underline }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
+fieldset:not([hidden]) { display: grid; gap: 20px }
 strong { font-size: 21px; letter-spacing: -.8px }
-strong svg { color: var(--accent); width: 30px; height: 30px }
+.logo {
+  width: 44px;
+  height: 44px;
+  background: var(--accent);
+  mask: url("./LogoQF.png") center / contain no-repeat;
+}
 small, p { color: #626a7e }
 main { padding: 48px 0 }
 h1 { margin: 0; font-size: clamp(29px, 4vw, 40px); letter-spacing: -.045em }
@@ -68,13 +104,8 @@ button, .elegir, a {
 .elegir { margin-top: 18px }
 button svg, .elegir svg, a svg { width: 17px; height: 17px }
 form { display: grid; gap: 24px }
-fieldset, legend { margin: 0; padding: 0; border: none; min-width: 0 }
-legend, form label { font-size: 14px; font-weight: 600 }
-.formatos, .dimensiones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
-.formatos { margin-top: 9px }
-.formatos button { padding: 10px 2px; font-size: 13px; color: #505568 }
-.formatos [aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #f1efff }
-.dimensiones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+form label { font-size: 14px; font-weight: 600 }
+.dimensiones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
 input { accent-color: var(--accent) }
 input[type=number], input[type=range] { width: 100%; margin: 8px 0 0 }
 input[type=number] { border: 1px solid var(--border); border-radius: 8px; padding: 12px; font: inherit }
@@ -105,11 +136,32 @@ article .resultado {
 .error { color: #b1233b }
 .giro { animation: girar 1s linear infinite }
 @keyframes girar { to { transform: rotate(360deg) } }
+@media (max-width: 960px) {
+  .barra { display: grid; grid-template-columns: 1fr auto; padding-top: 10px }
+  .preferencias { grid-area: 1 / 2 }
+  nav { grid-column: 1 / -1; justify-content: space-evenly; gap: 4px }
+  nav button { padding: 8px 2px; font-size: 13px }
+}
 @media (max-width: 850px) {
   .paneles { grid-template-columns: 1fr }
   main { padding: 24px 0 }
   section, form { padding: 18px }
   .zona { min-height: 220px }
-  .barra small { display: none }
+}
+@media (max-width: 610px) {
+  nav { display: grid; grid-template-columns: repeat(2, 1fr) }
+  nav button { gap: 5px }
+  nav button[aria-pressed=true] { background: #f1efff; border-radius: 7px 7px 0 0 }
   article > div { min-width: 50% }
+}
+
+form select, #preferencias select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  font: inherit;
 }
