@@ -44,6 +44,20 @@ React envía las peticiones a FastAPI. PostgreSQL guarda los trabajos, RabbitMQ 
 
 Puedes consultar el estado de los servicios con `docker compose ps`, seguir su actividad con `docker compose logs -f api worker` y detenerlos con `docker compose down`. Los volúmenes se conservan al detener el proyecto de este modo.
 
+## Pruebas unitarias
+
+Con Docker activo y el archivo `.env` configurado, ejecuta desde la raíz:
+
+```bash
+docker compose run --rm --no-deps --build -T -v ./tests/unit:/tests:ro worker python -B -m unittest discover -s /tests -v
+```
+
+Compose construye la imagen con el código actual y monta [las pruebas](tests/unit/test_images.py) en modo de solo lectura. El contenedor temporal ejecuta `unittest` en lugar de Celery y se elimina al terminar. Las pruebas usan imágenes en memoria y no necesitan PostgreSQL ni RabbitMQ.
+
+Por ejemplo, al ajustar una imagen de 80 × 60 a un cuadro de 40 × 40, esperamos 40 × 30 si se mantienen las proporciones. `assertEqual` compara el tamaño obtenido con el esperado. Para entradas inválidas, como `quality` en PNG, `assertRaises` comprueba que la función lance `ValueError`.
+
+La opción `-v` muestra cada prueba. `OK` indica que todas pasaron. Si aparece `FAIL`, revisa la diferencia entre el resultado esperado y el real. `ERROR` indica una excepción inesperada.
+
 ## Límites de la alpha
 
 Está pensada para uso local. La API deja de servir cada resultado tras 24 horas. La limpieza automática de archivos y metadatos y la recuperación de trabajos interrumpidos siguen pendientes. Consulta [LICENSE](LICENSE) para conocer el estado de la licencia.
